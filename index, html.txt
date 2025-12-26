@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daily Habit Tracker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <h2>📅 Daily Habit Tracker</h2>
+
+  <div>
+    <button onclick="prevDay()">⬅ Prev Day</button>
+    <span id="dayShow"></span>
+    <button onclick="nextDay()">Next Day ➡</button>
+  </div>
+
+  <h3 id="quote">💡 Day Motivation:</h3>
+  <input type="number" id="quoteDay" placeholder="Day (1-30)">
+  <input type="text" id="quoteText" placeholder="Add Motivation">
+  <button onclick="saveQuote()">Save Motivation</button>
+  <p id="saveMsg"></p>
+
+  <hr>
+
+  <input type="text" id="habitInput" placeholder="Add Habit Name">
+  <button onclick="addHabit()">Add Habit</button>
+
+  <table id="habitTable">
+    <tr>
+      <th>Habit Name</th>
+      <th>✅ Today</th>
+      <th>Remove</th>
+    </tr>
+  </table>
+
+  <p>Overall Progress:</p>
+  <div class="progress-bar">
+    <div class="progress-bar-inner" id="progressBar">0%</div>
+  </div>
+  <p id="lastPerformance">📊 Last Performance: 0%</p>
+
+  <script src="script.js"></script>
+</body>
+
+</html>
+
+body {
+  font-family: Arial, sans-serif;
+  padding: 20px;
+  background: #f4f4f9;
+}
+
+h2 {
+  color: #333;
+}
+
+button {
+  padding: 5px 10px;
+  margin: 5px;
+  cursor: pointer;
+}
+
+input[type="text"],
+input[type="number"] {
+  padding: 5px;
+  width: 200px;
+}
+
+#habitTable {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 10px;
+  background: #fff;
+}
+
+#habitTable th,
+#habitTable td {
+  border: 1px solid #ccc;
+  padding: 8px;
+  text-align: center;
+}
+
+#habitTable th {
+  background: #eee;
+}
+
+.current-day {
+  background-color: #fffae6;
+}
+
+.progress-bar {
+  height: 20px;
+  background: #ddd;
+  border-radius: 5px;
+  overflow: hidden;
+  margin-top: 5px;
+}
+
+.progress-bar-inner {
+  height: 100%;
+  width: 0%;
+  background: #4caf50;
+  text-align: center;
+  color: white;
+  line-height: 20px;
+}
+
+/* =========================
+   GLOBAL DAY CONTROL
+========================= */
+let currentDay = localStorage.getItem("currentDay");
+let lastCheckedDay = localStorage.getItem("lastCheckedDay");
+if (!currentDay) currentDay = new Date().getDate();
+currentDay = parseInt(currentDay);
+
+/* Reset daily checkboxes if day changed */
+if (lastCheckedDay && parseInt(lastCheckedDay) !== currentDay) {
+  resetDailyCheckboxes();
+}
+localStorage.setItem("lastCheckedDay", currentDay);
+
+/* =========================
+   ON LOAD
+========================= */
+window.onload = function () {
+  showQuote();
+  showLastPerformance();
+  renderHabitsForDay(currentDay);
+};
+
+/* =========================
+   DAY-WISE MOTIVATION
+========================= */
+function showQuote() {
+  let quote =
+    localStorage.getItem("quote_day_" + currentDay) ||
+    "No motivation added for this day.";
+  document.getElementById("quote").innerText =
+    "💡 Day " + currentDay + " Motivation: " + quote;
+  document.getElementById("dayShow").innerText = "Showing Day: " + currentDay;
+}
+
+function saveQuote() {
+  let day = document.getElementById("quoteDay").value;
+  let text = document.getElementById("quoteText").value;
+
+  if (!day || !text) {
+    alert("Enter both Day & Motivation");
+    return;
+  }
+  if (day < 1 || day > 30) {
+    alert("Day must be 1-30");
+    return;
+  }
+
+  localStorage.setItem("quote_day_" + day, text);
+  document.getElementById("saveMsg").innerText =
+    "✅ Motivation saved for Day " + day;
+  if (parseInt(day) === currentDay) showQuote();
+  document.getElementById("quoteText").value = "";
+}
+
+/* =========================
+   DAY NAVIGATION
+========================= */
+function nextDay() {
+  if (currentDay < 30) {
+    currentDay++;
+    localStorage.setItem("currentDay", currentDay);
+    updateDay();
+  }
+}
+function prevDay() {
+  if (currentDay > 1) {
+    currentDay--;
+    localStorage.setItem("currentDay", currentDay);
+    updateDay();
+  }
+}
+function updateDay() {
+  showQuote();
+  renderHabitsForDay(currentDay);
+}
+
+/* =========================
+   HABIT TRACKER
+========================= */
+function addHabit() {
+  let habitName = document.getElementById("habitInput").value;
+  if (!habitName) return;
+
+  let habits = JSON.parse(localStorage.getItem("habits") || "[]");
+  habits.push({ name: habitName, days: Array(30).fill(false) });
+  localStorage.setItem("habits", JSON.stringify(habits));
+  document.getElementById("habitInput").value = "";
+  renderHabitsForDay(currentDay);
+}
+
+/* Updated renderHabitsForDay to include Remove button */
+function renderHabitsForDay(day) {
+  let table = document.getElementById("habitTable");
+  table.innerHTML =
+    "<tr><th>Habit Name</th><th>✅ Today</th><th>Remove</th></tr>";
+
+  let habits = JSON.parse(localStorage.getItem("habits") || "[]");
+  habits.forEach((habit, i) => {
+    let row = table.insertRow();
+    row.insertCell(0).innerText = habit.name;
+    row.insertCell(1).innerHTML = `<input type="checkbox" ${
+      habit.days[day - 1] ? "checked" : ""
+    } onclick="toggleHabitForDay(${i},${day - 1})">`;
+    row.insertCell(
+      2
+    ).innerHTML = `<button onclick="removeHabit(${i})">Remove</button>`;
+    row.classList.add("current-day");
+  });
+
+  calculate();
+}
+
+function toggleHabitForDay(i, dayIndex) {
+  let habits = JSON.parse(localStorage.getItem("habits") || "[]");
+  habits[i].days[dayIndex] = !habits[i].days[dayIndex];
+  localStorage.setItem("habits", JSON.stringify(habits));
+  renderHabitsForDay(currentDay);
+}
+
+/* Remove habit function */
+function removeHabit(index) {
+  let habits = JSON.parse(localStorage.getItem("habits") || "[]");
+  habits.splice(index, 1); // remove habit at index
+  localStorage.setItem("habits", JSON.stringify(habits));
+  renderHabitsForDay(currentDay); // refresh table
+}
+
+/* Reset only today's checkboxes when day changes */
+function resetDailyCheckboxes() {
+  let habits = JSON.parse(localStorage.getItem("habits") || "[]");
+  habits.forEach((h) => (h.days[currentDay - 1] = false));
+  localStorage.setItem("habits", JSON.stringify(habits));
+}
+
+/* =========================
+   PROGRESS CALCULATION
+========================= */
+function calculate() {
+  let habits = JSON.parse(localStorage.getItem("habits") || "[]");
+  let total = habits.length * 30;
+  if (total === 0) {
+    document.getElementById("progressBar").style.width = "0%";
+    document.getElementById("progressBar").innerText = "0%";
+    return;
+  }
+
+  let completed = 0;
+  habits.forEach((h) =>
+    h.days.forEach((d) => {
+      if (d) completed++;
+    })
+  );
+  let overall = ((completed / total) * 100).toFixed(2);
+  document.getElementById("progressBar").style.width = overall + "%";
+  document.getElementById("progressBar").innerText = overall + "%";
+  localStorage.setItem("lastPerformance", overall);
+}
+
+/* =========================
+   LAST PERFORMANCE
+========================= */
+function showLastPerformance() {
+  let last = localStorage.getItem("lastPerformance") || "0";
+  document.getElementById("lastPerformance").innerText =
+    "📊 Last Performance: " + last + "%";
+}
